@@ -48,6 +48,14 @@ An entry whose name is `dot-` followed by nothing or by a dot (`dot-`,
 `dot-.`, `dot-..`, `dot-.hidden`) is left untranslated, as GNU Stow does; the
 first two would otherwise resolve to the destination directory or its parent.
 
+### Keep a directory unfolded
+
+Add an empty `.dploynofold` file inside a package directory that needs to hold
+both stowed files and locally written data. When stowing into a new destination,
+the marked directory and its parents are created as real directories. The marker
+itself is excluded from `stow`. When you unstow that package, the marked
+directory is kept as a real directory even if it becomes empty.
+
 ## Rationale
 
 Dploy started out as simple Python script to create symbolic links to my
@@ -91,7 +99,8 @@ Below are just a few few major points of comparison between GNU stow and Dploy.
   empty as a result of removing its symbolic links, even if that directory
   existed before `stow` created any links inside it. Dploy keeps no state
   across invocations, so it cannot distinguish a directory it created from
-  one that already existed.
+  one that already existed. A `.dploynofold` marker in the package directory
+  being unstowed protects it from this cleanup.
 
 * `stow`'s `--skip-conflicts` flag is the one opt-in exception to the
   atomicity described above: files that conflict with an existing,

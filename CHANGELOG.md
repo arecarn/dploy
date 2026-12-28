@@ -6,6 +6,13 @@ All changes documented here should be written with the goal give the end-user
 (not other developers) a summarized view of the changes since the last release,
 organized by order of importance.
 
+## [Unreleased]
+
+### Added
+
+- Add a `.dploynofold` marker for package directories that should stay real
+  directories through stow and unstow, even when empty.
+
 ## [0.2.0] - 2026-11-14
 
 ### Added
