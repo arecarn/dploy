@@ -15,6 +15,7 @@ from dploy import error, stowcmd
 from tests import utils
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from typing import Any
 
 SUBCMD = "stow"
@@ -497,3 +498,24 @@ def test_stow_with_no_folding_with_multiple_sources(
     for name in ("ccc", "fff"):
         nested_dest_dir = os.path.join(dest, "aaa", name)
         assert os.path.isdir(nested_dest_dir) and not os.path.islink(nested_dest_dir)
+
+
+def test_stow_keeps_marked_directory_and_ancestors_unfolded(tmp_path: Path) -> None:
+    package = tmp_path / "package"
+    marked = package / "app" / "config"
+    marked.mkdir(parents=True)
+    (marked / ".dploynofold").touch()
+    (marked / "settings").touch()
+    (package / "app" / "other").mkdir()
+    destination = tmp_path / "destination"
+    destination.mkdir()
+
+    dploy.stow([package], destination)
+
+    stowed = destination / "app" / "config"
+    for directory in (stowed.parent, stowed):
+        assert directory.is_dir() and not directory.is_symlink()
+    assert sorted(path.name for path in stowed.iterdir()) == ["settings"]
+    assert (stowed / "settings").is_symlink()
+    assert (stowed / "settings").samefile(marked / "settings")
+    assert (destination / "app" / "other").is_symlink()

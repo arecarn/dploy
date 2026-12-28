@@ -390,6 +390,7 @@ class UnStow(AbstractBaseStow):
         # name the flag does not predict; set before super().__init__, which
         # collects the actions
         self._unlinked_under_other_name: set[Path] = set()
+        self._no_fold_directories: set[Path] = set()
         super().__init__(
             "unstow",
             packages,
@@ -409,6 +410,18 @@ class UnStow(AbstractBaseStow):
 
     def _are_directories(self, package: Path, destination: Path) -> None:
         self._collect_actions(package, destination)
+
+    def _collect_actions(self, package: Path, destination: Path) -> None:
+        super()._collect_actions(package, destination)
+        self._remember_no_fold_directory(package, destination)
+
+    def _remember_no_fold_directory(self, package: Path, destination: Path) -> None:
+        marker = package / ignore.NO_FOLD_MARKER
+        try:
+            if marker.is_file():
+                self._no_fold_directories.add(destination)
+        except PermissionError:
+            self.errors.add(error.PermissionDenied(self.subcmd, marker))
 
     def _are_other(self, package: Path, destination: Path) -> None:
         if package in self._unlinked_under_other_name:
@@ -452,6 +465,7 @@ class UnStow(AbstractBaseStow):
         except OSError:
             return False
 
+        self._remember_no_fold_directory(package, destination)
         found = False
         for entry in entries:
             if self.ignore.should_ignore(entry):
@@ -487,6 +501,8 @@ class UnStow(AbstractBaseStow):
 
         while removed:
             parent = removed.pop().parent
+            if parent in self._no_fold_directories:
+                continue
             if parent in gone or utils.is_same_file(parent, self.destination_input):
                 continue
             if all(item in gone for item in utils.get_directory_contents(parent)):
@@ -500,6 +516,8 @@ class UnStow(AbstractBaseStow):
         files that all share the same parent directory
         """
         for parent in self.actions.get_unlink_path_parents():
+            if parent in self._no_fold_directories:
+                continue
             items = utils.get_directory_contents(parent)
             other_links_parents: list[Path] = []
             other_links: list[Path] = []

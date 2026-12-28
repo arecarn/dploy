@@ -15,6 +15,7 @@ from dploy import error
 from tests import utils
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from typing import Any
 
 SUBCMD = "unstow"
@@ -515,3 +516,54 @@ def test_unstow_with_no_folding_does_not_fold_remaining_links(
     dest_dir = os.path.join(dest, "aaa")
     assert os.path.isdir(dest_dir) and not os.path.islink(dest_dir)
     assert sorted(os.listdir(dest_dir)) == ["aaa", "bbb", "ccc"]
+
+
+@pytest.mark.parametrize("nested_file", [False, True])
+def test_unstow_keeps_empty_marked_directory(tmp_path: Path, nested_file: bool) -> None:
+    package = tmp_path / "package"
+    marked = package / "app" / "dot-config"
+    marked.mkdir(parents=True)
+    (marked / ".dploynofold").touch()
+    settings_dir = marked / "nested" if nested_file else marked
+    settings_dir.mkdir(exist_ok=True)
+    (settings_dir / "settings").touch()
+    destination = tmp_path / "destination"
+    destination.mkdir()
+
+    # With a real child directory, the marked directory is only reached by
+    # the second pass of empty-directory cleanup. Unstow also has to find
+    # the marked directory under the translated name when --dotfiles is absent.
+    dploy.stow([package], destination, is_folding=not nested_file, dotfiles=True)
+    dploy.unstow([package], destination)
+
+    stowed = destination / "app" / ".config"
+    assert stowed.is_dir() and not stowed.is_symlink()
+    assert not list(stowed.iterdir())
+
+
+@pytest.mark.parametrize("marked_first", [False, True])
+def test_unstow_does_not_refold_shared_marked_directory(
+    tmp_path: Path, marked_first: bool
+) -> None:
+    marked_package = tmp_path / "marked"
+    (marked_package / "app").mkdir(parents=True)
+    (marked_package / "app" / ".dploynofold").touch()
+    (marked_package / "app" / "settings").touch()
+    other_package = tmp_path / "other"
+    (other_package / "app").mkdir(parents=True)
+    (other_package / "app" / "other-settings").touch()
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    packages = (
+        [marked_package, other_package]
+        if marked_first
+        else [other_package, marked_package]
+    )
+
+    dploy.stow(packages, destination)
+    dploy.unstow([marked_package], destination)
+
+    stowed = destination / "app"
+    assert stowed.is_dir() and not stowed.is_symlink()
+    assert sorted(path.name for path in stowed.iterdir()) == ["other-settings"]
+    assert (stowed / "other-settings").is_symlink()

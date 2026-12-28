@@ -14,6 +14,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+NO_FOLD_MARKER = ".dploynofold"
+
+
 class Ignore:
     """
     Handles ignoring of files via glob patterns either passed in directly in or
@@ -28,7 +31,9 @@ class Ignore:
 
         file = source.parent / pathlib.Path(".dploystowignore")
 
-        self.patterns = [str(file.name)]  # ignore the ignore file
+        # Excluding the marker also prevents folding a directory that contains
+        # it, since folding would expose the marker in the destination.
+        self.patterns = [file.name, NO_FOLD_MARKER]
         self.patterns.extend(pattern for pattern in input_patterns if pattern)
         self._read_ignore_file_patterns(file)
 
