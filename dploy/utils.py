@@ -206,20 +206,20 @@ def readlink(path: Path, absolute_target: bool = False) -> Path:
     relative.
 
     Note: we can't use pathlib.Path.resolve because it doesn't work for broken
-    links (it resolves the target, which may not exist). os.path.normpath is
+    links (it resolves the target, which may not exist). os.path.abspath is
     used instead to collapse the '..' segments a relative link produces when
     joined to its own directory: it is purely lexical, so unlike resolve() it
     works on a link whose target is gone.
 
     """
     link_target = os.readlink(str(path))
-    # Strip before the normpath below, which would otherwise treat the prefix
+    # Strip before the abspath below, which would otherwise treat the prefix
     # as part of the path. POSIX filenames may legally start with a backslash.
     if os.name == "nt":
         link_target = strip_extended_length_prefix(link_target)
-    path_dir = os.path.dirname(str(path))
     if absolute_target:
-        if not os.path.isabs(link_target):
-            link_target = os.path.join(path_dir, link_target)
-        return pathlib.Path(os.path.normpath(link_target))
+        # Joining also supplies the link's drive for a rooted Windows target
+        # such as \source\file, which isabs treated as absolute before 3.13.
+        target = os.path.join(os.path.dirname(path), link_target)
+        return pathlib.Path(os.path.abspath(target))
     return pathlib.Path(link_target)
