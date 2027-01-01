@@ -33,6 +33,14 @@ def test_clean_with_simple_senario(source_only_files: Any, dest: Any) -> None:
     assert not os.path.islink(dest_path)
 
 
+def test_clean_with_rooted_target(source_only_files: Any, dest: Any) -> None:
+    target = os.path.join(os.path.splitdrive(source_only_files)[1], "missing")
+    dest_path = os.path.join(dest, "missing")
+    os.symlink(target, dest_path)
+    dploy.clean([source_only_files], dest)
+    assert not os.path.islink(dest_path)
+
+
 def test_clean_after_stow_removing_invalid_link_from_source(
     source_a: Any, dest: Any
 ) -> None:
